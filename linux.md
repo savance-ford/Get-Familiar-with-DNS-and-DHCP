@@ -509,3 +509,93 @@ dnsmasq: syntax check OK.
 
 If instead you get an error like: "``dnsmasq: bad hex constant at line 21 of /etc/dnsmasq.d/mycompany.conf``", it means that you have an error in the line indicated. Open the file with nano once again, and review and fix whatever is wrong in that line.
 
+Once we are sure that the configuration has the right syntax, we can start the service back up with the same command as before:
+
+```
+sudo service dnsmasq start
+```
+
+Now, we want to verify that the lines we added to set specific IP addresses are in effect. Given that we are using a test instance with a simulated network environment, we can test this change by setting the MAC address of our virtual network interface to match one of the addresses specified in the config file.
+
+Important: You shouldn't change the MAC address of actual machines on the network, as this could lead to many networking problems that are hard to debug. This technique can be used here because it's a testing simulation.
+
+Let's change the MAC address of eth_cli by using the ip link command.
+
+```
+sudo ip link set eth_cli address aa:bb:cc:dd:ee:c3
+```
+
+This command, as so many other Linux commands, doesn't generate any output if it succeeded. In order to see what it did, we need to look at the interface again, as we have done before.
+
+```
+This command, as so many other Linux commands, doesn't generate any output if it succeeded. In order to see what it did, we need to look at the interface again, as we have done before.
+```
+
+OUTPUT:
+```
+2: eth_cli@eth_srv: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    link/ether aa:bb:cc:dd:ee:c3 brd ff:ff:ff:ff:ff:ff
+    inet6 fe80::b431:4cff:fef8:9aa2/64 scope link 
+       valid_lft forever preferred_lft forever
+```
+
+We see that the MAC address (shown in the link/ether line) is now set to the one that corresponds to one of the new servers. Let's see if dnsmasq gives us the right IP address.
+
+```
+sudo dhclient -i eth_cli -v  -sf /root/debug_dhcp.sh
+```
+
+```
+Internet Systems Consortium DHCP Client 4.4.1
+Copyright 2004-2018 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+
+Listening on LPF/eth_cli/aa:bb:cc:dd:ee:c3
+Sending on   LPF/eth_cli/aa:bb:cc:dd:ee:c3
+Sending on   Socket/fallback
+DHCPREQUEST for 192.168.1.239 on eth_cli to 255.255.255.255 port 67
+DHCPREQUEST for 192.168.1.239 on eth_cli to 255.255.255.255 port 67
+DHCPREQUEST for 192.168.1.239 on eth_cli to 255.255.255.255 port 67
+DHCPDISCOVER on eth_cli to 255.255.255.255 port 67 interval 3
+DHCPOFFER of 192.168.1.3 from 192.168.1.1
+DHCPREQUEST for 192.168.1.3 on eth_cli to 255.255.255.255 port 67
+DHCPACK of 192.168.1.3 from 192.168.1.1
+Received variables:
+  Hostname: f06fd56c61e6
+  IP address: 192.168.1.3
+  Network: 192.168.1.0
+  Netmask: 255.255.255.0
+  Router: 192.168.1.1
+  Domain Name: mycompany.local
+  DNS server: 192.168.1.1
+bound to 192.168.1.3 -- renewal in 9853 seconds.
+```
+
+In this case, we see that as a first step the client tried to request the same IP address that it had before, (the DHCPREQUEST lines) but it got no reply. Eventually, it tried to get a new address, by doing a DHCPDISCOVER and for that it did get a reply, with the desired address.
+
+What did dnsmasq say?
+
+```
+Jul 21 10:02:33 dnsmasq-dhcp[1416]: DHCP, sockets bound exclusively to interface eth_srv
+Jul 21 10:02:33 dnsmasq[1416]: reading /etc/resolv.conf
+Jul 21 10:02:33 dnsmasq[1416]: using nameserver 169.254.169.254#53
+Jul 21 10:02:33 dnsmasq[1416]: read /etc/hosts - 7 addresses
+Jul 21 10:02:33 dnsmasq-dhcp[1416]: not giving name f06fd56c61e6 to the DHCP lease of 192.168.1.239 because the name exists in /etc/hosts with address 172.17.0.2
+Jul 21 10:03:05 dnsmasq-dhcp[1416]: DHCPDISCOVER(eth_srv) 192.168.1.239 aa:bb:cc:dd:ee:c3 
+Jul 21 10:03:05 dnsmasq-dhcp[1416]: DHCPOFFER(eth_srv) 192.168.1.3 aa:bb:cc:dd:ee:c3 
+Jul 21 10:03:05 dnsmasq-dhcp[1416]: DHCPREQUEST(eth_srv) 192.168.1.3 aa:bb:cc:dd:ee:c3 
+Jul 21 10:03:05 dnsmasq-dhcp[1416]: DHCPACK(eth_srv) 192.168.1.3 aa:bb:cc:dd:ee:c3 f06fd56c61e6
+Jul 21 10:03:05 dnsmasq-dhcp[1416]: not giving name f06fd56c61e6 to the DHCP lease of 192.168.1.3 because the name exists in /etc/hosts with address 172.17.0.2
+```
+
+We've made the requested change to the DHCP configuration and verified that it works as expected.
+
+If you were doing this in real life, now is when you would copy the configuration file to the production server.
+
+## Conclusion
+
+Congrats! You've successfully experimented with DNS queries and modified the configuration of an existing DHCP server.
+
+This was not a simple task and you've put in practice all your service management knowledge as well as your networking knowledge to be able to achieve this. Awesome!
+

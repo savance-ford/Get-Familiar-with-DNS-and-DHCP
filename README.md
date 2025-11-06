@@ -18,3 +18,5 @@ Managing DNS and DHCP are very common tasks for system administrators. In large 
 ## What you’ll do
 
 In this lab, you'll modify existing dnsmasq configuration to adapt it to the DNS and DHCP needs of your organization and then proceed to verify that it works as expected.
+
+<a href="linux.md">Linux</a>
